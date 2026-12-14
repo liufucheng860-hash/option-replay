@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Replay synthetic option markets and see why your put didn't recover.">
+<title>Option Replay | A derivatives experiment</title>
+<style>
+:root{color-scheme:light;--ink:#202a39;--muted:#505e72;--line:#dde1e7;--mint:#2454a6;--amber:#9a5a12;--panel:#ffffff;background:#f6f5f1;color:var(--ink);font:16px/1.5 system-ui,sans-serif}*{box-sizing:border-box}body{margin:0}main{max-width:1100px;margin:auto;padding:30px clamp(18px,5vw,64px) 60px}.eyebrow,.tag,.small{font:700 .82rem/1.5 ui-monospace,monospace;letter-spacing:.08em;color:var(--mint)}header{border-bottom:1px solid var(--line);padding:21px 0 26px}h1{font:500 clamp(2.4rem,6vw,5rem)/1.04 Georgia,serif;letter-spacing:-.055em;margin:15px 0}p{color:var(--muted);max-width:68ch}h2{font-size:1.12rem;margin:0 0 10px}.controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:22px 0}.controls label{display:flex;align-items:center;gap:8px}button,select,input[type=number]{background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:8px 10px;font:inherit}button,select{cursor:pointer}input{accent-color:var(--mint)}input[type=number]{width:78px}input[type=range]{width:100%;margin:10px 0}.timeline{background:#ffffff;border:1px solid var(--line);border-radius:13px;padding:12px 15px;margin-bottom:15px}.timeline label{display:flex;justify-content:space-between}.metrics,.grid{display:grid;gap:12px}.metrics{grid-template-columns:repeat(4,1fr);margin-bottom:12px}.card{min-width:0;padding:14px 16px;border:1px solid var(--line);border-radius:13px;background:var(--panel)}.value{font:600 clamp(1.2rem,4vw,2.05rem)/1.4 ui-monospace,monospace}.caption{color:var(--muted);font-size:.89rem}.grid{grid-template-columns:3fr 2fr}.chart{width:100%;display:block}.chart text{fill:var(--muted);font:17px system-ui}.keys{display:flex;flex-wrap:wrap;gap:16px;font-size:.86rem;color:var(--muted)}.keys b{color:var(--mint)}.keys span+span b{color:var(--amber)}button:hover,select:hover{border-color:#77849a}dl{margin:0}dl div{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}dd{margin:0;font:600 .92rem/1.6 ui-monospace,monospace}summary{cursor:pointer;color:var(--mint)}details{margin-top:22px}.gridless{margin-top:14px}.comparison{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:16px}.comparison>div{min-width:0}.comparison svg{margin-bottom:8px}@media(max-width:700px){.comparison{grid-template-columns:1fr}}footer{margin-top:25px;color:var(--muted);font-size:.88rem}:focus-visible{outline:2px solid var(--mint);outline-offset:3px}@media(max-width:700px){.grid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}}
+</style>
+<main><div class="eyebrow">OPTION REPLAY / RESEARCH DEMO 01</div><header>
+<h1>Why didn’t my put recover?</h1><p>Spot falls, then returns to where it started. Scrub through a synthetic market and see what happened to the put, where the hedge helped, and what the Greeks missed.</p>
+<div class="tag">EUROPEAN PUT · STRIKE $100 · SYNTHETIC DATA</div></header>
+<div class="controls"><label>Scenario <select id="scenario"><option value="round">Round trip</option><option value="whipsaw">Whipsaw</option><option value="gap">Gap down</option></select></label><button id="play" type="button">Replay</button><label><input id="hedge" type="checkbox"> Delta hedge</label><label>Hedge cost <input id="cost" type="number" min="0" max="100" step="1" value="5" disabled> bps</label></div>
+<div class="timeline"><label for="day">Replay day <output id="step" class="small"></output></label><input id="day" type="range" min="0" max="8" value="8" step="1"></div>
+<section class="metrics" aria-label="Current snapshot"><div class="card"><div class="caption">Spot</div><div class="value" id="spot"></div></div><div class="card"><div class="caption">Implied vol</div><div class="value" id="iv"></div></div><div class="card"><div class="caption">Put mark</div><div class="value" id="mark"></div></div><div class="card"><div class="caption">Net P&amp;L / share</div><div class="value" id="net"></div></div></section>
+<section class="grid"><div class="card"><h2>Exact P&amp;L vs. Greeks</h2><svg id="chart" class="chart" viewBox="0 0 570 265" role="img" aria-label="Chart of cumulative exact and estimated profit and loss"></svg><div class="keys"><span><b>━━</b> Exact repricing</span><span><b>┄┄</b> Greeks estimate</span></div><p id="readout" role="status"></p></div>
+<div class="card"><h2>Where it came from</h2><p class="caption">Cumulative dollars per option share.</p><dl id="parts"></dl></div></section>
+<section class="card gridless" aria-labelledby="compare-title">
+<h2 id="compare-title">Same finish, different hedge P&amp;L</h2>
+<p>Both paths start and finish at $100 with IV fixed at 30%. Scrub the shared timeline to compare them. In this experiment a long put is delta-hedged daily on both paths, using the hedge cost shown below.</p>
+<label>Comparison cost <input id="compareCost" type="number" min="0" max="100" step="1" value="5"> bps</label>
+<div class="timeline"><label for="compareDay">Comparison day <output id="compareStep" class="small"></output></label><input id="compareDay" type="range" min="0" max="8" value="8" step="1"></div><div class="grid comparison"><div><h2>Quiet path</h2><svg id="quiet" class="chart" viewBox="0 0 570 225" role="img" aria-label="Quiet synthetic spot path"></svg><dl id="calmStats"></dl></div>
+<div><h2>Choppy path</h2><svg id="choppy" class="chart" viewBox="0 0 570 225" role="img" aria-label="Choppy synthetic spot path"></svg><dl id="choppyStats"></dl></div></div>
+<p id="comparisonSummary" aria-live="polite"></p></section>
+<details><summary>Model, conventions and limitations</summary><p>Black–Scholes with a 3.5% continuously compounded rate, no dividends and ACT/365. Daily Greeks use the previous mark. The estimate adds delta × spot change, half gamma × spot change squared, vega × absolute volatility change, and one calendar day of theta. The residual is exact minus estimate; it includes omitted cross terms and higher-order effects.</p><p>The hedge holds minus delta shares between observations and rebalances after each new mark, including the selected observation. Costs include opening and each rebalance; terminal liquidation and hedge financing are excluded. The demo is not a backtest, quote feed or trading recommendation.</p></details>
+<footer>Runs locally, without an account, data feed or network request.</footer></main>
+<script src="engine.js"></script><script>
+const $=id=>document.getElementById(id);
+const money=n=>(n<-.0045?'−':n>.0045?'+':'')+'$'+Math.abs(n).toFixed(2);
+const plain=n=>'$'+n.toFixed(2);
+let timer=null;
+function compare(i){
+ $('compareDay').value=i;$('compareStep').textContent='DAY '+i+' / 8';
+ const cost=Math.max(0,Math.min(100,Number($('compareCost').value)||0));
+ const xy=(j,p)=>[58+j*59,191-(p-94)*15];
+ const results=['calm','choppy'].map((key,k)=>{
+  const rows=Replay.run(key,true,cost), end=rows[i], svg=$(k?'choppy':'quiet');
+  const line=items=>items.map((x,j)=>(j?'L':'M')+xy(j,x.s).join(',')).join(' ');
+  const [x,y]=xy(i,end.s);
+  const grid=[95,100,105].map(level=>{const pos=xy(0,level)[1];return '<line x1="58" x2="530" y1="'+pos+'" y2="'+pos+'" stroke="#dde1e7"/><text x="3" y="'+(pos+5)+'">$'+level+'</text>';}).join('');
+  svg.innerHTML=grid+'<path d="'+line(rows)+'" fill="none" stroke="#aab7c8" stroke-dasharray="5 5" stroke-width="2"/><path d="'+line(rows.slice(0,i+1))+'" fill="none" stroke="#2454a6" stroke-width="3"/><circle cx="'+x+'" cy="'+y+'" r="5" fill="#2454a6"/>';
+  const d=$(key+'Stats');
+  d.replaceChildren(...[['Put mark',plain(end.g.price)],['Stock hedge P&L',money(end.hedge)],['Hedge costs',money(end.cost)],['Hedged net P&L',money(end.net)]].map(([a,b])=>{const row=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=a;dd.textContent=b;row.append(dt,dd);return row;}));
+  return end;
+ });
+ const difference=results[1].net-results[0].net;
+ $('comparisonSummary').textContent=(i===8?'Both paths finish with the same put mark. ':'At day '+i+', the paths may have different put marks. ')+'Hedged P&L difference (choppy minus quiet): '+money(difference)+' per option share.';
+}
+function render(){
+ const key=$('scenario').value,h=$('hedge').checked,bps=Math.max(0,Math.min(100,Number($('cost').value)||0)),i=Number($('day').value),rows=Replay.run(key,h,bps),x=rows[i];
+ $('cost').disabled=!h;compare(i);
+ $('step').textContent='DAY '+i+' / 8 · '+x.d+' DTE';$('spot').textContent=plain(x.s);$('iv').textContent=(x.v*100).toFixed(0)+'%';$('mark').textContent=plain(x.g.price);$('net').textContent=money(x.net);
+ const labels=[['Delta','delta'],['Gamma','gamma'],['Vega','vega'],['Theta','theta'],['Unexplained by Greeks','residual'],['Hedge movement','hedge'],['Hedge costs','cost'],['Net P&L','net']];
+ $('parts').replaceChildren(...labels.map(([a,k])=>{const row=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=a;dd.textContent=money(x[k]);row.append(dt,dd);return row;}));
+ const lo=Math.min(0,...rows.flatMap(y=>[y.net,y.estimated]))-.20,hi=Math.max(0,...rows.flatMap(y=>[y.net,y.estimated]))+.20;
+ const X=t=>65+t*58,Y=p=>222-197*(p-lo)/(hi-lo);
+ const path=k=>rows.slice(0,i+1).map((v,j)=> (j?'L':'M')+X(j)+','+Y(v[k])).join(' ');
+ const grid=Array.from({length:5},(_,j)=>lo+(hi-lo)*j/4).map(n=>'<line x1="65" x2="529" y1="'+Y(n)+'" y2="'+Y(n)+'" stroke="#dde1e7"/><text x="1" y="'+(Y(n)+5)+'">'+money(n)+'</text>').join('');
+ const days=[0,2,4,6,8].map(t=>'<text x="'+X(t)+'" y="251" text-anchor="middle">'+t+'</text>').join('');
+ $('chart').innerHTML=grid+days+'<line x1="'+X(i)+'" x2="'+X(i)+'" y1="18" y2="225" stroke="#77849a" stroke-dasharray="3 5"/><path d="'+path('net')+'" fill="none" stroke="#2454a6" stroke-width="3"/><path d="'+path('estimated')+'" fill="none" stroke="#9a5a12" stroke-width="2.5" stroke-dasharray="6 5"/><circle cx="'+X(i)+'" cy="'+Y(x.net)+'" r="5" fill="#2454a6"/>';
+ const prefix=key==='round'&&i===8?'Spot is back at $100, but the put is '+plain(x.g.price)+' versus '+plain(rows[0].g.price)+' at entry. ':'';
+ $('readout').textContent=prefix+'Exact '+money(x.net)+', Greeks estimate '+money(x.estimated)+', residual '+money(x.residual)+'.'+(h?' Hedge: '+x.shares.toFixed(3)+' shares per option share.':'');
+}
+function stop(){if(timer!==null)clearInterval(timer);timer=null;$('play').textContent='Replay';}
+$('day').addEventListener('input',()=>{stop();render()});
+$('compareDay').addEventListener('input',()=>{stop();$('day').value=$('compareDay').value;render()});
+$('scenario').addEventListener('change',()=>{stop();$('day').value=8;render()});
+$('hedge').addEventListener('change',render);$('cost').addEventListener('input',render);$('compareCost').addEventListener('input',render);
+$('play').addEventListener('click',()=>{if(timer!==null){stop();return;}$('day').value=0;render();$('play').textContent='Pause';timer=setInterval(()=>{$('day').value=Number($('day').value)+1;render();if(Number($('day').value)===8)stop();},420)});
+render();
+</script></html>
